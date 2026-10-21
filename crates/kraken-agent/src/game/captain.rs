@@ -6,7 +6,7 @@
 //!   `captains`;
 //! - send: `CaptainSendMessage{slotId, automatedId = map, captainId,
 //!   type = BONUSMAP}`, what the send button builds from the chosen map;
-//! - boost: `CaptainSystem.BoostCaptain(slot, amount)`
+//! - boost: `CaptainSystem.BoostCaptain(amount, slot)`
 //!   (`CaptainSpeedUpMessage{amount, slot, isInstant = false}`);
 //! - collect: `CaptainSystem.CollectReward(slot)`.
 //!
@@ -221,10 +221,12 @@ impl Game {
         if system.is_null() {
             return Err("no captain system".into());
         }
-        let (mut slot, mut amount) = (slot, amount);
+        // `BoostCaptain(amount, slot)`: the boost dialog's confirm passes the
+        // chosen amount first (`CaptainSpeedUpMessage{speedUpAmount, slotId}`).
+        let (mut amount, mut slot) = (amount, slot);
         self.captain_cache.at = None;
         method
-            .invoke(system, &mut [(&raw mut slot).cast(), (&raw mut amount).cast()])
+            .invoke(system, &mut [(&raw mut amount).cast(), (&raw mut slot).cast()])
             .map(|_| ())
     }
 

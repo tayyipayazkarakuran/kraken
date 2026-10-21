@@ -76,7 +76,13 @@ impl Engine {
                     status: s.status.clone(),
                     captain: (s.captain != 0).then_some(s.captain),
                     map: (s.kind == "BONUSMAP" && s.map > 0).then_some(s.map as i16),
-                    remaining_secs: s.remaining_secs.max(0) as u64,
+                    // A job's time left lives on its map, not on the slot.
+                    remaining_secs: c
+                        .maps
+                        .iter()
+                        .find(|m| s.kind == "BONUSMAP" && m.map == s.map && m.ongoing)
+                        .map_or(s.remaining_secs, |m| m.remaining_secs)
+                        .max(0) as u64,
                 })
                 .collect(),
             captains: c
