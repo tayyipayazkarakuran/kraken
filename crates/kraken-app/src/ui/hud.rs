@@ -141,6 +141,32 @@ fn details(ui: &mut egui::Ui, state: &State, live: &Telemetry) {
             .truncate(),
         );
     }
+    if let Some(info) = live
+        .hunt
+        .as_ref()
+        .filter(|i| i.phase != kraken_proto::HuntPhase::Idle)
+    {
+        let status = super::hunt::status(state, info);
+        ui.add(
+            egui::Label::new(
+                RichText::new(format!("{} {status}", icon::BINOCULARS))
+                    .size(12.0)
+                    .color(theme::WARNING),
+            )
+            .truncate(),
+        );
+    }
+    if let Some(info) = live.schedule.as_ref() {
+        let status = super::schedule::status(info);
+        ui.add(
+            egui::Label::new(
+                RichText::new(format!("{} {status}", icon::CLOCK))
+                    .size(12.0)
+                    .color(theme::MUTED),
+            )
+            .truncate(),
+        );
+    }
     let gains: Vec<_> = state
         .stats
         .gains()

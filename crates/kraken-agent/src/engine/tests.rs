@@ -75,6 +75,7 @@ fn world(hero: Point) -> World {
         skills: Vec::new(),
         bonus: Vec::new(),
         torpedo: Default::default(),
+        captains: Default::default(),
         atlas: Vec::new(),
         teleports: 0,
         teleport_ready: false,
@@ -2149,5 +2150,194 @@ mod torpedo {
         let mut engine = running(WorkMode::Combat);
         let actions = fire(&mut engine, &undersea(&[(1, 3)], true));
         assert!(!actions.iter().any(|a| matches!(a, Action::Torpedo { .. })));
+    }
+}
+
+mod features {
+    use kraken_proto::{
+        Activity, CaptainRule, Control, EventCode, HuntPhase, HuntTarget, Point, SchedulePhase, WorkMode,
+    };
+
+    use super::{caps, npc, running, world};
+    use crate::engine::Engine;
+    use crate::engine::world::{
+        Action, Captain, CaptainMap, CaptainSlot, CaptainWorld, Feedback, MapCell, OpenWater, World,
+    };
+
+    fn codes(engine: &mut Engine) -> Vec<EventCode> {
+        engine.drain_events().into_iter().map(|e| e.code).collect()
+    }
+
+    fn hunting(focus: bool) -> Engine {
+        let mut engine = running(WorkMode::Combat);
+        let mut cfg = engine.config().clone();
+        cfg.hunt.enabled = true;
+        cfg.hunt.focus = focus;
+        cfg.hunt.lost_secs = 30;
+        cfg.hunt.targets.push(HuntTarget {
+            type_id: 77,
+            name: "Boss".into(),
+        });
+        engine.configure(cfg);
+        engine
+    }
+
+    fn with_atlas() -> World {
+        let mut w = world(Point::new(300.0, 0.0));
+        w.atlas = [(33, 0, 0), (34, 0, 1)]
+            .into_iter()
+            .map(|(id, row, col)| MapCell {
+                id,
+                row,
+                col,
+                label: id.to_string(),
+                ..MapCell::default()
+            })
+            .collect();
+        w
+    }
+
+    #[test]
+    fn hunter_asks_for_sightings_and_teleports_to_the_target() {
+        let mut engine = hunting(true);
+        let mut w = with_atlas();
+        w.teleports = 1;
+        w.teleport_ready = true;
+        let actions = engine.step(1_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::RequestSightings));
+        engine.feedback(1_100, Feedback::Sightings(vec![(34, 77), (34, 5)]));
+        let actions = engine.step(2_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::Teleport(34)), "{actions:?}");
+        assert_eq!(engine.hunt_info(2_000).unwrap().phase, HuntPhase::Travelling);
+        assert!(codes(&mut engine).contains(&EventCode::HuntFound));
+    }
+
+    #[test]
+    fn hunter_fights_only_its_target_and_gives_up_when_lost() {
+        let mut engine = hunting(true);
+        let mut w = with_atlas();
+        engine.feedback(0, Feedback::Sightings(vec![(33, 77)]));
+        // A listed NPC (type 5) next to the ship; the boss (77, unlisted) farther.
+        w.actors.push(npc(10, 5, 305.0, 0.0));
+        w.actors.push(npc(11, 77, 310.0, 0.0));
+        engine.step(1_000, &w, &caps(), &OpenWater);
+        engine.step(2_000, &w, &caps(), &OpenWater);
+        assert_eq!(engine.hunt_info(2_000).unwrap().phase, HuntPhase::Hunting);
+        assert_eq!(engine.target(&w).map(|t| t.name), Some("Npc77".to_owned()));
+        // The boss vanishes and is not seen again: the hunt ends.
+        w.actors.retain(|a| a.type_id != 77);
+        engine.step(10_000, &w, &caps(), &OpenWater);
+        engine.step(40_000, &w, &caps(), &OpenWater);
+        assert_eq!(engine.hunt_info(40_000).unwrap().phase, HuntPhase::Idle);
+        assert!(codes(&mut engine).contains(&EventCode::HuntDone));
+    }
+
+    fn scheduled() -> Engine {
+        let mut engine = running(WorkMode::Combat);
+        let mut cfg = engine.config().clone();
+        cfg.schedule.enabled = true;
+        cfg.schedule.play_minutes = 1;
+        cfg.schedule.break_minutes = 2;
+        cfg.schedule.variation_pct = 0;
+        cfg.schedule.retreat = false;
+        engine.configure(cfg);
+        engine
+    }
+
+    #[test]
+    fn schedule_logs_out_takes_the_break_and_comes_back() {
+        let mut engine = scheduled();
+        let mut w = world(Point::new(300.0, 0.0));
+        engine.step(0, &w, &caps(), &OpenWater);
+        assert!(
+            !engine
+                .step(30_000, &w, &caps(), &OpenWater)
+                .contains(&Action::Logout)
+        );
+        engine.step(60_000, &w, &caps(), &OpenWater);
+        let actions = engine.step(61_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::Logout), "{actions:?}");
+        // The game closes the session: a break, and no reconnect during it.
+        w.connected = false;
+        for at in [70_000, 100_000, 150_000] {
+            let actions = engine.step(at, &w, &caps(), &OpenWater);
+            assert!(!actions.contains(&Action::Reconnect));
+            assert_eq!(engine.activity(), Activity::OnBreak);
+        }
+        assert_eq!(
+            engine.schedule_info(150_000).unwrap().phase,
+            SchedulePhase::OnBreak
+        );
+        let actions = engine.step(70_000 + 120_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::Reconnect));
+        assert!(codes(&mut engine).contains(&EventCode::BreakEnded));
+    }
+
+    fn slot(slot: i32, status: &str, map: i32, captain: i64) -> CaptainSlot {
+        CaptainSlot {
+            slot,
+            status: status.into(),
+            kind: if map > 0 { "BONUSMAP".into() } else { "NONE".into() },
+            captain,
+            map,
+            remaining_secs: 0,
+        }
+    }
+
+    #[test]
+    fn captains_send_boost_and_collect() {
+        let mut engine = running(WorkMode::Combat);
+        let mut cfg = engine.config().clone();
+        cfg.captain.enabled = true;
+        cfg.captain.rules.push(CaptainRule {
+            map: 106,
+            name: "Virgo".into(),
+            boost: 3,
+            runs: Some(2),
+        });
+        engine.configure(cfg);
+        engine.control(0, Control::Start, &World::default());
+        let mut w = world(Point::new(300.0, 0.0));
+        w.captains = CaptainWorld {
+            known: true,
+            slots: vec![slot(1, "READY", 0, 0)],
+            maps: vec![CaptainMap {
+                map: 106,
+                available: 5,
+                ongoing: false,
+            }],
+            captains: vec![
+                Captain {
+                    id: 9,
+                    name: "Low".into(),
+                    level: 3,
+                    hp: 10,
+                    hp_max: 10,
+                },
+                Captain {
+                    id: 8,
+                    name: "High".into(),
+                    level: 9,
+                    hp: 10,
+                    hp_max: 10,
+                },
+            ],
+        };
+        let actions = engine.step(1_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::CaptainSend {
+            slot: 1,
+            map: 106,
+            captain: 8
+        }));
+        w.captains.slots = vec![slot(1, "ON_DUTY", 106, 8)];
+        let actions = engine.step(10_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::CaptainBoost { slot: 1, amount: 3 }));
+        // Boosted once per run only.
+        let actions = engine.step(20_000, &w, &caps(), &OpenWater);
+        assert!(!actions.iter().any(|a| matches!(a, Action::CaptainBoost { .. })));
+        w.captains.slots = vec![slot(1, "COLLECT_REWARD", 106, 8)];
+        let actions = engine.step(30_000, &w, &caps(), &OpenWater);
+        assert!(actions.contains(&Action::CaptainCollect { slot: 1 }));
+        assert_eq!(engine.captain_info(&w).unwrap().done, vec![(106, 1)]);
     }
 }

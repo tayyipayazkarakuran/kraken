@@ -27,6 +27,8 @@ pub fn activity(value: Activity) -> String {
         Activity::ElDorado => t!("activity.eldorado"),
         Activity::Bonus => t!("activity.bonus"),
         Activity::Travelling => t!("activity.travelling"),
+        Activity::Hunting => t!("activity.hunting"),
+        Activity::OnBreak => t!("activity.on_break"),
     }
     .into_owned()
 }
@@ -211,6 +213,14 @@ pub fn event(event: &Event) -> String {
         EventCode::WorkmapTeleport => t!("event.workmap_teleport"),
         EventCode::WorkmapArrived => t!("event.workmap_arrived"),
         EventCode::WorkmapFailed => t!("event.workmap_failed"),
+        EventCode::CaptainSent => t!("event.captain_sent"),
+        EventCode::CaptainBoosted => t!("event.captain_boosted"),
+        EventCode::CaptainCollected => t!("event.captain_collected"),
+        EventCode::HuntFound => t!("event.hunt_found"),
+        EventCode::HuntStarted => t!("event.hunt_started"),
+        EventCode::HuntDone => t!("event.hunt_done"),
+        EventCode::BreakStarted => t!("event.break_started"),
+        EventCode::BreakEnded => t!("event.break_ended"),
     };
     let args: Vec<String> = event
         .args

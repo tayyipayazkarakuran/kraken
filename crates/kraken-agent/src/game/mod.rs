@@ -1,5 +1,6 @@
 mod act;
 mod bonus;
+mod captain;
 mod loca;
 pub mod messages;
 pub mod projection;
@@ -66,6 +67,8 @@ pub struct Game {
     pub bonus_bindings: bonus::BonusBindings,
     pub workmap_bindings: workmap::WorkmapBindings,
     pub torpedo_bindings: torpedo::TorpedoBindings,
+    pub captain_bindings: captain::CaptainBindings,
+    captain_cache: captain::CaptainCache,
     atlas: workmap::AtlasCache,
     bonus_waves: HashMap<i16, u8>,
     skills: skills::SkillCache,
@@ -187,6 +190,7 @@ impl Game {
         let bonus_bindings = bonus::BonusBindings::resolve(&registry, &mut missing);
         let workmap_bindings = workmap::WorkmapBindings::resolve(&registry, &mut missing);
         let torpedo_bindings = torpedo::TorpedoBindings::resolve(&registry, &mut missing);
+        let captain_bindings = captain::CaptainBindings::resolve(&registry, &mut missing);
         if missing.is_empty() {
             tracing::info!("all bindings resolved");
         } else {
@@ -226,6 +230,8 @@ impl Game {
             bonus_bindings,
             workmap_bindings,
             torpedo_bindings,
+            captain_bindings,
+            captain_cache: captain::CaptainCache::default(),
             atlas: workmap::AtlasCache::default(),
             bonus_waves: HashMap::new(),
             skills: skills::SkillCache::default(),

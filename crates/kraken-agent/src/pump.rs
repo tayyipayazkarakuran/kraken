@@ -598,6 +598,9 @@ impl Agent {
             eldorado: self.engine.eldorado_info(now, world),
             bonus: self.engine.bonus_info(now, world),
             workmap: self.engine.workmap_info(world),
+            captain: self.engine.captain_info(world),
+            hunt: self.engine.hunt_info(now),
+            schedule: self.engine.schedule_info(now),
             frame_us: self.frame_us,
             scan_us: self.scan_us,
         }
@@ -690,6 +693,7 @@ fn feedback_label(feedback: &Feedback) -> &'static str {
         Feedback::MapDelay { .. } => "map_delay",
         Feedback::MapAsk { .. } => "map_ask",
         Feedback::MapCancel => "map_cancel",
+        Feedback::Sightings(_) => "sightings",
     }
 }
 

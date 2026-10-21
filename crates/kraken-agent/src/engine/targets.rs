@@ -44,6 +44,7 @@ pub fn npc(
     cfg: &NpcConfig,
     world: &World,
     actor: &Actor,
+    hunted: bool,
 ) -> Option<Result<(u8, i16, RangeStyle), Rejection>> {
     if !cfg.enabled || actor.kind != EntityKind::Npc {
         return None;
@@ -56,6 +57,8 @@ pub fn npc(
             t.torpedo.or(cfg.default_torpedo),
             t.range,
         ),
+        // The hunt's target goes first even when it is not listed.
+        None if hunted => (0, cfg.default_ammo, cfg.default_torpedo, RangeStyle::Default),
         None if cfg.attack_all => (
             LOWEST_PRIORITY,
             cfg.default_ammo,

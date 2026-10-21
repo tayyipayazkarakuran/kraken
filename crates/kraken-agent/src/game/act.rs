@@ -160,6 +160,11 @@ impl Game {
                 torpedo,
             } => self.load_torpedo(network, preset, slot, torpedo),
             Action::Torpedo { target } => self.fire_torpedo(network, target),
+            Action::CaptainSend { slot, map, captain } => self.send_captain(network, slot, map, captain),
+            Action::CaptainBoost { slot, amount } => self.boost_captain(network, slot, amount),
+            Action::CaptainCollect { slot } => self.collect_captain(network, slot),
+            Action::Logout => self.logout(network),
+            Action::RequestSightings => self.request_sightings(network),
             Action::Reconnect => {
                 if let Some(method) = self.reconnect {
                     let mut force = true;

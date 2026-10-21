@@ -19,6 +19,92 @@ pub struct Config {
     pub bonus: BonusConfig,
     pub humanize: HumanizeConfig,
     pub workmap: WorkmapConfig,
+    pub captain: CaptainConfig,
+    pub hunt: HuntConfig,
+    pub schedule: ScheduleConfig,
+}
+
+/// Captains play bonus maps on their own: send a free captain to the next
+/// rule's map, boost the run, collect the reward and send again.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CaptainConfig {
+    pub enabled: bool,
+    /// Tried in this order; the first one with maps left is played.
+    pub rules: Vec<CaptainRule>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptainRule {
+    /// The bonus map (inventory id).
+    pub map: i16,
+    pub name: String,
+    /// Speed-up steps bought for every run (0 = none), as the boost button.
+    pub boost: u8,
+    /// How many runs; `None`: while the map lasts.
+    pub runs: Option<u16>,
+}
+
+/// Hunts chosen NPCs where the server's world map says they are (special
+/// NPCs, fleets, bosses): travel there, fight only them, come back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HuntConfig {
+    pub enabled: bool,
+    pub targets: Vec<HuntTarget>,
+    /// Longest stay on a hunt map.
+    pub minutes: u16,
+    /// While hunting, other NPCs and boxes are left alone.
+    pub focus: bool,
+    /// On the map without seeing the target this long: give up.
+    pub lost_secs: u16,
+    /// How often the world map data is asked for.
+    pub refresh_secs: u16,
+}
+
+impl Default for HuntConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            targets: Vec::new(),
+            minutes: 20,
+            focus: true,
+            lost_secs: 90,
+            refresh_secs: 60,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HuntTarget {
+    pub type_id: i32,
+    pub name: String,
+}
+
+/// Play/break sessions: play a while, log out through the game, come back
+/// after the break; each length varies a little every time.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScheduleConfig {
+    pub enabled: bool,
+    pub play_minutes: u16,
+    pub break_minutes: u16,
+    /// Each play and break lasts this much longer or shorter at random.
+    pub variation_pct: u8,
+    /// Sail to the nearest corner before logging out.
+    pub retreat: bool,
+}
+
+impl Default for ScheduleConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            play_minutes: 120,
+            break_minutes: 180,
+            variation_pct: 15,
+            retreat: true,
+        }
+    }
 }
 
 /// Work maps: the bot works on each listed map for a while, then travels to

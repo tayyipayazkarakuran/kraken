@@ -102,6 +102,8 @@ enum Rule {
     },
     /// `MapChangeCancelMessage`.
     MapCancel,
+    /// `MinimapDataMessage`: `mapDataStubs[]{mapId, minimapNpcDataStub[]{npcId}}`.
+    Sightings,
     /// `MasterSkillChargeUpdateMessage`; without a charge field, an untrigger.
     SkillCharge {
         id: Field,
@@ -111,6 +113,8 @@ enum Rule {
 
 pub struct MessageMap {
     rules: HashMap<Class, Rule>,
+    /// List reading for the few messages that carry lists.
+    lists: parking_lot::Mutex<crate::il2cpp::Collections>,
 }
 
 unsafe impl Send for MessageMap {}
@@ -239,6 +243,9 @@ impl MessageMap {
         if let Some(class) = find("MapChangeCancelMessage") {
             rules.insert(class, Rule::MapCancel);
         }
+        if let Some(class) = find("MinimapDataMessage") {
+            rules.insert(class, Rule::Sightings);
+        }
         for (name, charged) in [
             ("MasterSkillChargeUpdateMessage", true),
             ("MasterSkillUntriggerUpdateMessage", false),
@@ -254,7 +261,10 @@ impl MessageMap {
                 rules.insert(class, Rule::SkillCharge { id, charge });
             }
         }
-        Self { rules }
+        Self {
+            rules,
+            lists: parking_lot::Mutex::new(crate::il2cpp::Collections::default()),
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -263,6 +273,31 @@ impl MessageMap {
 
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
+    }
+
+    fn sightings(&self, message: Ptr) -> Vec<(i16, i32)> {
+        let field = |object: Ptr, name: &str| Class::of(object)?.instance_field(name);
+        let number = |object: Ptr, name: &str| unsafe { get_i64(object, field(object, name)?) };
+        let mut lists = self.lists.lock();
+        let mut out = Vec::new();
+        let Some(stubs) = field(message, "mapdatastubs") else {
+            return out;
+        };
+        let stubs = unsafe { get_ref(message, stubs) };
+        for map in lists.list(stubs) {
+            let map = map.object();
+            let Some(id) = number(map, "mapid") else { continue };
+            let Some(npcs) = field(map, "minimapnpcdatastub") else {
+                continue;
+            };
+            let npcs = unsafe { get_ref(map, npcs) };
+            for npc in lists.list(npcs) {
+                if let Some(npc) = number(npc.object(), "npcid") {
+                    out.push((id as i16, npc as i32));
+                }
+            }
+        }
+        out
     }
 
     pub fn translate(&self, message: Ptr) -> Option<Feedback> {
@@ -315,6 +350,7 @@ impl MessageMap {
                     .is_some_and(|k| k == "CONFIRM_MAP_JUMP"),
             },
             Rule::MapCancel => Feedback::MapCancel,
+            Rule::Sightings => Feedback::Sightings(self.sightings(message)),
             Rule::SkillCharge { id, charge } => Feedback::SkillCharge {
                 id: unsafe { get_i64(message, *id) }? as i32,
                 charge: match charge {

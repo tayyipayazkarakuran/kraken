@@ -187,6 +187,10 @@ pub enum Activity {
     Bonus,
     /// Travelling to the next work map.
     Travelling,
+    /// Hunting a chosen NPC on its map.
+    Hunting,
+    /// Logged out for a break (or on the way out).
+    OnBreak,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -330,6 +334,9 @@ pub struct Telemetry {
     pub eldorado: Option<ElDoradoInfo>,
     pub bonus: Option<BonusInfo>,
     pub workmap: Option<WorkmapInfo>,
+    pub captain: Option<CaptainInfo>,
+    pub hunt: Option<HuntInfo>,
+    pub schedule: Option<ScheduleInfo>,
     pub frame_us: u32,
     pub scan_us: u32,
 }
@@ -377,6 +384,76 @@ pub struct BonusInfo {
     pub done: Vec<(i16, u32)>,
     /// Time left before the jump, when the game told us.
     pub delay_ms: u64,
+}
+
+/// The captains and their bonus map runs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptainInfo {
+    pub slots: Vec<CaptainSlotEntry>,
+    pub captains: Vec<CaptainEntry>,
+    /// Bonus maps captains can play: (map, how many are left).
+    pub maps: Vec<(i16, i64)>,
+    /// Runs collected since the bot started, by map.
+    pub done: Vec<(i16, u32)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptainSlotEntry {
+    pub slot: i32,
+    /// READY, ON_DUTY, COOLING_DOWN, COLLECT_REWARD, TO_BE_RENTED.
+    pub status: String,
+    pub captain: Option<i64>,
+    pub map: Option<i16>,
+    pub remaining_secs: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptainEntry {
+    pub id: i64,
+    pub name: String,
+    pub level: i32,
+    pub hp_percent: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HuntPhase {
+    /// Nothing to hunt (or switched off).
+    #[default]
+    Idle,
+    /// Travelling to the map where a target was reported.
+    Travelling,
+    /// On the target's map, looking for it and fighting it.
+    Hunting,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HuntInfo {
+    pub phase: HuntPhase,
+    /// The NPC type and the map of the current hunt.
+    pub target: Option<i32>,
+    pub map: Option<i16>,
+    pub remaining_secs: u64,
+    /// What the world map reports right now: (map, NPC type).
+    pub sightings: Vec<(i16, i32)>,
+    pub kills: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SchedulePhase {
+    #[default]
+    Playing,
+    /// Play time is up: finishing up and getting to a safe spot.
+    Leaving,
+    /// Logout sent; waiting for the game to close the session.
+    LoggingOut,
+    OnBreak,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleInfo {
+    pub phase: SchedulePhase,
+    /// Time left in the current play or break.
+    pub remaining_secs: u64,
 }
 
 /// Where the work map rotation stands.
@@ -569,6 +646,14 @@ pub enum EventCode {
     WorkmapTeleport,
     WorkmapArrived,
     WorkmapFailed,
+    CaptainSent,
+    CaptainBoosted,
+    CaptainCollected,
+    HuntFound,
+    HuntStarted,
+    HuntDone,
+    BreakStarted,
+    BreakEnded,
     /// The game clock ran backwards; the bot paused (anti-cheat signal).
     ClockAnomaly,
 }

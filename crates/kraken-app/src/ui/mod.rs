@@ -1,13 +1,16 @@
 mod bonus;
+mod captain;
 mod collector;
 mod dashboard;
 pub mod hud;
+mod hunt;
 mod items;
 mod log;
 mod monsters;
 pub mod names;
 mod navigation;
 mod npc;
+mod schedule;
 mod settings;
 mod shell;
 pub mod stats;
@@ -38,28 +41,32 @@ pub enum Page {
     Dashboard,
     Navigation,
     Workmap,
+    Hunt,
     Npc,
     Monsters,
     Collector,
     War,
     Items,
     Bonus,
+    Schedule,
     Stats,
     Settings,
     Log,
 }
 
 impl Page {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::Dashboard,
         Self::Navigation,
         Self::Workmap,
+        Self::Hunt,
         Self::Npc,
         Self::Monsters,
         Self::Collector,
         Self::War,
         Self::Items,
         Self::Bonus,
+        Self::Schedule,
         Self::Stats,
         Self::Settings,
         Self::Log,
@@ -70,6 +77,8 @@ impl Page {
             Self::Dashboard => icon::GAUGE,
             Self::Navigation => icon::COMPASS,
             Self::Workmap => icon::GLOBE,
+            Self::Hunt => icon::BINOCULARS,
+            Self::Schedule => icon::CLOCK,
             Self::Npc => icon::CROSSHAIR,
             Self::Monsters => icon::FISH,
             Self::Collector => icon::PACKAGE,
@@ -87,6 +96,8 @@ impl Page {
             Self::Dashboard => t!("page.dashboard"),
             Self::Navigation => t!("page.navigation"),
             Self::Workmap => t!("page.workmap"),
+            Self::Hunt => t!("page.hunt"),
+            Self::Schedule => t!("page.schedule"),
             Self::Npc => t!("page.npc"),
             Self::Monsters => t!("page.monsters"),
             Self::Collector => t!("page.collector"),
@@ -179,6 +190,8 @@ pub struct Search {
     pub items: String,
     pub items_target: String,
     pub bonus: String,
+    pub hunt: String,
+    pub captain: String,
     /// The NPC or monster target whose settings window is open.
     pub editing: Option<(kraken_proto::names::NameKind, i32)>,
     pub log_filter: Option<Level>,

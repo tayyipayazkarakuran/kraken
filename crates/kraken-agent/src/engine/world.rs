@@ -190,6 +190,8 @@ pub struct World {
     pub items: Vec<ActionItem>,
     pub skills: Vec<MasterSkill>,
     pub bonus: Vec<BonusMap>,
+    /// Captains and their bonus map runs.
+    pub captains: CaptainWorld,
     /// Torpedo launchers (read on Atlantis maps only).
     pub torpedo: TorpedoState,
     /// The world map, once the game has it loaded (or from the cache).
@@ -311,6 +313,8 @@ pub enum Feedback {
     },
     /// `MapChangeCancelMessage`: the offer or the countdown is off.
     MapCancel,
+    /// `MinimapDataMessage`: special NPCs the world map shows, (map, NPC type).
+    Sightings(Vec<(i16, i32)>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -361,9 +365,65 @@ pub enum Action {
     Torpedo {
         target: Eid,
     },
+    /// `CaptainSendMessage`: a captain to a bonus map, from a slot.
+    CaptainSend {
+        slot: i32,
+        map: i32,
+        captain: i64,
+    },
+    /// `CaptainSystem.BoostCaptain`: speed up the slot's run.
+    CaptainBoost {
+        slot: i32,
+        amount: i32,
+    },
+    /// `CaptainSystem.CollectReward`.
+    CaptainCollect {
+        slot: i32,
+    },
+    /// `LogoutStartMessage{0}`, the main menu's logout.
+    Logout,
+    /// `RequestMinimapNpcDataMessage`: ask for the world map's NPC data.
+    RequestSightings,
     /// `TeleportMessage`, as the world map's teleport button does
     /// (`WorldMapDataSystem.RequestTeleportation`).
     Teleport(i16),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CaptainWorld {
+    /// The captain system answered (it is off for new accounts).
+    pub known: bool,
+    pub slots: Vec<CaptainSlot>,
+    pub maps: Vec<CaptainMap>,
+    pub captains: Vec<Captain>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CaptainSlot {
+    pub slot: i32,
+    /// `CaptainSlotStatus`: READY, ON_DUTY, COOLING_DOWN, COLLECT_REWARD…
+    pub status: String,
+    /// `AutomationType` of the run: BONUSMAP, DAILYQUEST, MISSION, NONE.
+    pub kind: String,
+    pub captain: i64,
+    pub map: i32,
+    pub remaining_secs: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CaptainMap {
+    pub map: i32,
+    pub available: i64,
+    pub ongoing: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Captain {
+    pub id: i64,
+    pub name: String,
+    pub level: i32,
+    pub hp: i64,
+    pub hp_max: i64,
 }
 
 /// The active torpedo preset: (slot, torpedo id) per launcher.

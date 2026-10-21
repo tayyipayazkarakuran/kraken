@@ -1,9 +1,12 @@
 mod bonus;
+mod captain;
 mod eldorado;
 pub mod geometry;
+mod hunt;
 mod items;
 pub mod nav;
 mod retreat;
+mod schedule;
 mod targets;
 mod war;
 mod workmap;
@@ -196,6 +199,9 @@ pub struct Engine {
     eldorado: eldorado::ElDorado,
     bonus: bonus::Bonus,
     workmap: workmap::Workmap,
+    captains: captain::Captains,
+    hunt: hunt::Hunt,
+    schedule: schedule::Schedule,
 }
 
 impl Engine {
@@ -238,6 +244,9 @@ impl Engine {
             eldorado: eldorado::ElDorado::default(),
             bonus: bonus::Bonus::default(),
             workmap: workmap::Workmap::default(),
+            captains: captain::Captains::default(),
+            hunt: hunt::Hunt::default(),
+            schedule: schedule::Schedule::default(),
         }
     }
 
@@ -309,6 +318,8 @@ impl Engine {
         self.eldorado.reset();
         self.bonus.reset();
         self.workmap.reset();
+        self.hunt.reset();
+        self.schedule.reset();
         if self.cfg.mode.war() {
             // The player keeps the helm and the guns; nothing to undo.
             self.war.reset();
@@ -388,6 +399,7 @@ impl Engine {
             Feedback::MapDelay { map, delay_ms } => self.bonus_delay(now, map, delay_ms),
             Feedback::MapAsk { map, confirm } => self.workmap_ask(now, map, confirm),
             Feedback::MapCancel => self.workmap_cancel(),
+            Feedback::Sightings(sightings) => self.hunt_sightings(now, sightings),
             Feedback::SkillCharge { id, charge } => {
                 tracing::info!(id, charge, "master skill charge");
                 self.eldorado_charge(id, charge);
@@ -504,6 +516,9 @@ impl Engine {
         let mut out = self.step_work(now, world, caps, terrain);
         if world.playable() {
             self.item_rules(now, world, caps, &mut out);
+            if self.run == RunState::Running && !self.cfg.mode.war() {
+                self.captain_step(now, world, &mut out);
+            }
         }
         out
     }
@@ -518,6 +533,9 @@ impl Engine {
         let mut out = Vec::new();
         self.skips.retain(|_, until| *until > now);
 
+        if self.run == RunState::Running && self.schedule_offline(now, world, &mut out) {
+            return out;
+        }
         if !world.connected {
             self.offline(now, world, caps, &mut out);
             return out;
@@ -611,13 +629,23 @@ impl Engine {
             );
             return out;
         }
+        if caps.movement && self.schedule_step(now, hero, geometry, terrain, &mut out) {
+            return out;
+        }
         if caps.movement && self.bonus_prepare(now, world, hero, map, geometry, terrain, &mut out) {
             return out;
         }
         if caps.movement && self.eldorado_prepare(now, world, hero, map, geometry, terrain, &mut out) {
             return out;
         }
-        if caps.movement && self.workmap_step(now, world, hero, map, geometry, terrain, &mut out) {
+        let hunting = self.hunt.phase != kraken_proto::HuntPhase::Idle;
+        if caps.movement && self.hunt_step(now, world, hero, map, geometry, terrain, &mut out) {
+            return out;
+        }
+        // A hunt keeps the ship on its map; the rotation waits for it.
+        let hunting = hunting || self.hunt.phase != kraken_proto::HuntPhase::Idle;
+        if !hunting && caps.movement && self.workmap_step(now, world, hero, map, geometry, terrain, &mut out)
+        {
             return out;
         }
         self.work(now, world, hero, geometry, caps, terrain, &mut out);
@@ -954,7 +982,7 @@ impl Engine {
         } else {
             None
         };
-        let gather = if can_collect {
+        let gather = if can_collect && !self.hunt_focus() {
             self.box_choice(world, hero)
         } else {
             None
@@ -1101,8 +1129,10 @@ impl Engine {
     ) -> Option<Choice> {
         let distance = hero.pos.distance(actor.pos);
         let result = match actor.kind {
+            _ if self.hunt_focus() && self.hunted() != Some(actor.type_id) => return None,
             EntityKind::Npc if caps.cannon => {
-                targets::npc(&self.cfg.npc, world, actor)?.map(|(priority, weapon, style)| Choice {
+                let hunted = self.hunted() == Some(actor.type_id);
+                targets::npc(&self.cfg.npc, world, actor, hunted)?.map(|(priority, weapon, style)| Choice {
                     id: actor.id,
                     kind: actor.kind,
                     priority,

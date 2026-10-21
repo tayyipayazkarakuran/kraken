@@ -569,6 +569,7 @@ impl Game {
             scan.world.torpedo = self.torpedo_state(network);
         }
         scan.world.atlas = self.atlas();
+        scan.world.captains = self.cached_captains(network);
         scan.world.ready = scan.world.map.is_some() && scan.world.hero.is_some();
         scan
     }

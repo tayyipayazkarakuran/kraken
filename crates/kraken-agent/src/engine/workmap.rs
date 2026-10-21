@@ -39,6 +39,17 @@ const NO_ATLAS_MS: u64 = 60_000;
 /// Longest gap between two scans that still counts as work time.
 const TICK_CAP_MS: u64 = 2_000;
 
+/// What a travel step did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Travel {
+    /// On the way (moving, jumping or holding still for a jump).
+    Moving,
+    /// Not travelling right now (blocked for a while, no map data…).
+    Idle,
+    /// No way to the map is known.
+    Unreachable,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Workmap {
     phase: WorkmapPhase,
@@ -143,6 +154,10 @@ impl Engine {
             remaining_secs: total.saturating_sub(w.worked_ms) / 1_000,
             atlas: !world.atlas.is_empty(),
         })
+    }
+
+    pub(super) fn workmap_phase(&self) -> WorkmapPhase {
+        self.workmap.phase
     }
 
     /// Edges learnt this session, to keep for the next one.
@@ -274,9 +289,33 @@ impl Engine {
         if self.workmap.phase == WorkmapPhase::Working {
             self.workmap.phase = WorkmapPhase::Sailing;
         }
+        match self.travel(now, world, hero, map, geometry, terrain, target, out) {
+            Travel::Moving => true,
+            Travel::Idle => false,
+            Travel::Unreachable => {
+                self.workmap.index = (self.workmap.index + 1) % count;
+                false
+            }
+        }
+    }
+
+    /// One step towards `target`: teleport if possible, else over the map
+    /// edges. Shared by the work map rotation and the target hunter.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn travel(
+        &mut self,
+        now: u64,
+        world: &World,
+        hero: &HeroState,
+        map: &MapState,
+        geometry: Option<Geometry>,
+        terrain: &dyn Terrain,
+        target: i16,
+        out: &mut Vec<Action>,
+    ) -> Travel {
         if self.workmap.blocked_until.is_some_and(|t| now < t) {
             self.workmap.phase = WorkmapPhase::Blocked;
-            return false;
+            return Travel::Idle;
         }
         if self.workmap.phase == WorkmapPhase::Blocked {
             self.workmap.blocked_until = None;
@@ -290,7 +329,7 @@ impl Engine {
         if let Some(since) = self.workmap.jump_since {
             if now.saturating_sub(since) < JUMP_MS {
                 out.extend(self.nav.stop(now, hero));
-                return true;
+                return Travel::Moving;
             }
             self.workmap.jump_since = None;
             if self.workmap.phase == WorkmapPhase::Teleport {
@@ -300,7 +339,7 @@ impl Engine {
                 self.workmap_failed(now, "jump");
             }
             self.workmap.phase = WorkmapPhase::Sailing;
-            return true;
+            return Travel::Moving;
         }
 
         if self.engage.take().is_some() || self.attack_active {
@@ -317,23 +356,25 @@ impl Engine {
         {
             if !quiet || hero.moving == Some(true) {
                 out.extend(self.nav.stop(now, hero));
-                return true;
+                return Travel::Moving;
             }
             out.push(Action::Teleport(target));
             self.workmap.phase = WorkmapPhase::Teleport;
             self.workmap.jump_since = Some(now);
             self.emit(Level::Info, EventCode::WorkmapTeleport, &[target.to_string()]);
-            return true;
+            return Travel::Moving;
         }
 
-        let Some(geometry) = geometry else { return false };
+        let Some(geometry) = geometry else {
+            return Travel::Idle;
+        };
         if world.atlas.is_empty() {
             self.warn_once(now, EventCode::WorkmapFailed, 0, &["atlas".into()]);
             self.workmap.blocked_until = Some(now + NO_ATLAS_MS);
-            return false;
+            return Travel::Idle;
         }
         let Ok(here) = i16::try_from(map.id) else {
-            return false;
+            return Travel::Idle;
         };
         let Some(hop) = self.route(here, target, &world.atlas) else {
             self.warn_once(
@@ -342,8 +383,7 @@ impl Engine {
                 i64::from(target),
                 &["route".into(), target.to_string()],
             );
-            self.workmap.index = (self.workmap.index + 1) % count;
-            return false;
+            return Travel::Unreachable;
         };
         if self.workmap.hop != Some(hop) {
             self.workmap.clear_travel();
@@ -367,7 +407,7 @@ impl Engine {
                 self.workmap.jump_since = Some(now);
                 self.workmap.ask = None;
                 tracing::info!(from = here, hop, "edge jump accepted");
-                return true;
+                return Travel::Moving;
             }
             // Some other map is offered here: note it and try another edge.
             let edge = edge_of(hero.pos, geometry);
@@ -386,7 +426,7 @@ impl Engine {
             None => {
                 let Some(edge) = self.pick_edge(here, hop, &world.atlas) else {
                     self.workmap_failed(now, "edges");
-                    return false;
+                    return Travel::Idle;
                 };
                 tracing::info!(from = here, hop, edge, "edge picked");
                 self.workmap.edge = Some(edge);
@@ -407,7 +447,7 @@ impl Engine {
             } else {
                 out.extend(step.action);
             }
-            return true;
+            return Travel::Moving;
         }
 
         let step = self
@@ -428,10 +468,10 @@ impl Engine {
                     self.workmap.backing_off = Some(goal.toward(geometry.centre(), 15.0).rounded());
                 }
             }
-            return true;
+            return Travel::Moving;
         }
         out.extend(step.action);
-        true
+        Travel::Moving
     }
 
     fn workmap_failed(&mut self, now: u64, why: &str) {
