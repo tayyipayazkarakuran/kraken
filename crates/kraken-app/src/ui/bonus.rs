@@ -208,6 +208,4 @@ pub fn show(ui: &mut Ui, state: &mut State) {
             }
         },
     );
-    ui.add_space(theme::SPACE_M);
-    super::captain::show(ui, state);
 }

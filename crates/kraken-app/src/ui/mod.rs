@@ -48,6 +48,7 @@ pub enum Page {
     War,
     Items,
     Bonus,
+    Captains,
     Schedule,
     Stats,
     Settings,
@@ -55,7 +56,7 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Dashboard,
         Self::Navigation,
         Self::Workmap,
@@ -66,6 +67,7 @@ impl Page {
         Self::War,
         Self::Items,
         Self::Bonus,
+        Self::Captains,
         Self::Schedule,
         Self::Stats,
         Self::Settings,
@@ -78,6 +80,7 @@ impl Page {
             Self::Navigation => icon::COMPASS,
             Self::Workmap => icon::GLOBE,
             Self::Hunt => icon::BINOCULARS,
+            Self::Captains => icon::USERS_THREE,
             Self::Schedule => icon::CLOCK,
             Self::Npc => icon::CROSSHAIR,
             Self::Monsters => icon::FISH,
@@ -97,6 +100,7 @@ impl Page {
             Self::Navigation => t!("page.navigation"),
             Self::Workmap => t!("page.workmap"),
             Self::Hunt => t!("page.hunt"),
+            Self::Captains => t!("page.captains"),
             Self::Schedule => t!("page.schedule"),
             Self::Npc => t!("page.npc"),
             Self::Monsters => t!("page.monsters"),
@@ -191,7 +195,6 @@ pub struct Search {
     pub items_target: String,
     pub bonus: String,
     pub hunt: String,
-    pub captain: String,
     /// The NPC or monster target whose settings window is open.
     pub editing: Option<(kraken_proto::names::NameKind, i32)>,
     pub log_filter: Option<Level>,

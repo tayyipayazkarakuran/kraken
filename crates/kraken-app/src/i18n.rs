@@ -216,6 +216,7 @@ pub fn event(event: &Event) -> String {
         EventCode::CaptainSent => t!("event.captain_sent"),
         EventCode::CaptainBoosted => t!("event.captain_boosted"),
         EventCode::CaptainCollected => t!("event.captain_collected"),
+        EventCode::CaptainNoFit => t!("event.captain_no_fit"),
         EventCode::HuntFound => t!("event.hunt_found"),
         EventCode::HuntStarted => t!("event.hunt_started"),
         EventCode::HuntDone => t!("event.hunt_done"),

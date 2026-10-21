@@ -380,6 +380,8 @@ pub enum Action {
     CaptainCollect {
         slot: i32,
     },
+    /// `CaptainSystem.InitCaptain()`: load the captain data.
+    CaptainInit,
     /// `LogoutStartMessage{0}`, the main menu's logout.
     Logout,
     /// `RequestMinimapNpcDataMessage`: ask for the world map's NPC data.
@@ -412,9 +414,18 @@ pub struct CaptainSlot {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CaptainMap {
+    /// The key in `CaptainModel.maps` (the task id the send uses).
+    pub key: i64,
     pub map: i32,
     pub available: i64,
     pub ongoing: bool,
+    pub tier: i32,
+    pub total_secs: i64,
+    pub remaining_secs: i64,
+    /// `CaptainPerkType` the job wants (at least one captain perk must match).
+    pub perk: String,
+    /// Vitality a captain needs for the job.
+    pub risk: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -424,6 +435,13 @@ pub struct Captain {
     pub level: i32,
     pub hp: i64,
     pub hp_max: i64,
+    pub commissioned: bool,
+    pub rarity: i32,
+    /// `CaptainPerkType` names.
+    pub perks: Vec<String>,
+    /// Free for a job (`isAvailable`).
+    pub available: bool,
+    pub heal_minutes: i64,
 }
 
 /// The active torpedo preset: (slot, torpedo id) per launcher.

@@ -391,8 +391,8 @@ pub struct BonusInfo {
 pub struct CaptainInfo {
     pub slots: Vec<CaptainSlotEntry>,
     pub captains: Vec<CaptainEntry>,
-    /// Bonus maps captains can play: (map, how many are left).
-    pub maps: Vec<(i16, i64)>,
+    /// Bonus maps captains can play.
+    pub maps: Vec<CaptainMapEntry>,
     /// Runs collected since the bot started, by map.
     pub done: Vec<(i16, u32)>,
 }
@@ -413,6 +413,33 @@ pub struct CaptainEntry {
     pub name: String,
     pub level: i32,
     pub hp_percent: u8,
+    pub hp: i64,
+    pub hp_max: i64,
+    /// Tier (1 outcast … 5 epic).
+    pub rarity: i32,
+    /// Perk names in the game language.
+    pub perks: Vec<String>,
+    /// Free for a job.
+    pub available: bool,
+    /// On a job right now.
+    pub busy: bool,
+    pub heal_minutes: i64,
+}
+
+/// A bonus map captains can play, with what the job asks of a captain.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptainMapEntry {
+    pub map: i16,
+    /// How many of this map are left.
+    pub available: i64,
+    /// The perk the job wants, in the game language ("" when any will do).
+    pub perk: String,
+    /// Vitality a captain needs.
+    pub risk: i64,
+    pub tier: i32,
+    pub minutes: u32,
+    /// Captains that can take the job right now.
+    pub fitting: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -649,6 +676,8 @@ pub enum EventCode {
     CaptainSent,
     CaptainBoosted,
     CaptainCollected,
+    /// No captain fits a rule's map (perk, vitality).
+    CaptainNoFit,
     HuntFound,
     HuntStarted,
     HuntDone,

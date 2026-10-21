@@ -28,6 +28,7 @@ pub struct CaptainBindings {
     send: Option<Class>,
     boost: Option<Method>,
     collect: Option<Method>,
+    init: Option<Method>,
     logout: Option<Class>,
     sightings: Option<Class>,
 }
@@ -40,6 +41,7 @@ impl CaptainBindings {
             send: message("CaptainSendMessage"),
             boost: system.and_then(|c| c.method("BoostCaptain", 2)),
             collect: system.and_then(|c| c.method("CollectReward", 1)),
+            init: system.and_then(|c| c.method("InitCaptain", 0)),
             logout: message("LogoutStartMessage"),
             sightings: message("RequestMinimapNpcDataMessage"),
         };
@@ -105,15 +107,21 @@ impl Game {
         }
         world.slots.sort_by_key(|s| s.slot);
         let maps = self.obj(model, "maps");
-        for (_, stub) in self.collections.dict(maps) {
+        for (key, stub) in self.collections.dict(maps) {
             let stub = stub.object();
             let Some(map) = self.int(stub, "mapid") else {
                 continue;
             };
             world.maps.push(CaptainMap {
+                key: key.i64().unwrap_or(map),
                 map: map as i32,
                 available: self.int(stub, "availableamount").unwrap_or(0),
                 ongoing: self.int(stub, "isongoing").is_some_and(|v| v != 0),
+                tier: self.int(stub, "tier").unwrap_or(0) as i32,
+                total_secs: self.int(stub, "totaltimeinsecs").unwrap_or(0),
+                remaining_secs: self.int(stub, "remainingtimeinsecs").unwrap_or(0),
+                perk: self.enum_text(stub, "perk"),
+                risk: self.int(stub, "risk").unwrap_or(0),
             });
         }
         world.maps.sort_by_key(|m| m.map);
@@ -123,16 +131,59 @@ impl Game {
             let Some(id) = self.int(stub, "captainid") else {
                 continue;
             };
+            let perks_list = self.obj(stub, "captainperks");
+            let perks = self
+                .collections
+                .list(perks_list)
+                .into_iter()
+                .filter_map(|slot| {
+                    let value = unsafe {
+                        crate::il2cpp::inline_i64(slot.at, slot.ty.class()?.instance_field("value__")?)
+                    }
+                    .or_else(|| slot.i64())?;
+                    self.enum_name(slot.ty, value)
+                })
+                .filter(|p| p != "NONE")
+                .collect();
+            let gender = self.enum_text(stub, "gender");
+            let base = self.enum_text(stub, "basetype");
+            let first = read_string(self.obj(stub, "name"));
             world.captains.push(Captain {
                 id,
-                name: read_string(self.obj(stub, "name")),
+                name: self.captain_name(&gender, &first, &base),
+                perks,
+                available: self.int(stub, "isavailable").is_none_or(|v| v != 0),
+                heal_minutes: self.int(stub, "minutesuntilfullhealth").unwrap_or(0).max(0),
                 level: self.int(stub, "level").unwrap_or(0) as i32,
                 hp: self.int(stub, "currenthitpoints").unwrap_or(0),
                 hp_max: self.int(stub, "maxhitpoints").unwrap_or(0),
+                commissioned: self.int(stub, "commissioned").is_some_and(|v| v != 0),
+                rarity: self.int(stub, "rarity").unwrap_or(0) as i32,
             });
         }
         world.captains.sort_by_key(|c| c.id);
         world
+    }
+
+    /// "Anita Saltwood": the first name by gender and number, the family
+    /// name by base type, as the captain window writes it.
+    fn captain_name(&self, gender: &str, first: &str, base: &str) -> String {
+        let text = |key: String| self.captain_texts.get(&key).cloned();
+        let given = text(format!("seafight.labels.Captain.{gender}FirstName.{first}"))
+            .or_else(|| text(format!("seafight.labels.Captain.FEMALEFirstName.{first}")))
+            .unwrap_or_else(|| first.to_owned());
+        match text(format!("seafight.labels.Captain.BaseType.{base}")) {
+            Some(family) if !family.is_empty() => format!("{given} {family}"),
+            _ => given,
+        }
+    }
+
+    /// A perk's name in the game language.
+    pub fn perk_name(&self, perk: &str) -> String {
+        self.captain_texts
+            .get(&format!("seafight.labels.Captain.Perks.{perk}"))
+            .cloned()
+            .unwrap_or_else(|| perk.to_owned())
     }
 
     pub fn cached_captains(&mut self, network: Ptr) -> CaptainWorld {
@@ -140,6 +191,11 @@ impl Game {
             let world = self.read_captains(network);
             if world.slots != self.captain_cache.world.slots {
                 tracing::info!(slots = ?world.slots, "captain slots");
+            }
+            if world.maps != self.captain_cache.world.maps
+                || world.captains != self.captain_cache.world.captains
+            {
+                tracing::info!(maps = ?world.maps, captains = ?world.captains, "captain model");
             }
             self.captain_cache = CaptainCache {
                 at: Some(Instant::now()),
@@ -181,6 +237,18 @@ impl Game {
         let mut slot = slot;
         self.captain_cache.at = None;
         method.invoke(system, &mut [(&raw mut slot).cast()]).map(|_| ())
+    }
+
+    /// `CaptainSystem.InitCaptain()`: what opening the captain window does;
+    /// the server then sends slots, maps and captains.
+    pub fn init_captains(&mut self, network: Ptr) -> Result<(), String> {
+        let method = self.captain_bindings.init.ok_or("InitCaptain unavailable")?;
+        let system = self.captain_system(network);
+        if system.is_null() {
+            return Err("no captain system".into());
+        }
+        self.captain_cache.at = None;
+        method.invoke(system, &mut []).map(|_| ())
     }
 
     pub fn logout(&mut self, network: Ptr) -> Result<(), String> {

@@ -163,6 +163,7 @@ impl Game {
             Action::CaptainSend { slot, map, captain } => self.send_captain(network, slot, map, captain),
             Action::CaptainBoost { slot, amount } => self.boost_captain(network, slot, amount),
             Action::CaptainCollect { slot } => self.collect_captain(network, slot),
+            Action::CaptainInit => self.init_captains(network),
             Action::Logout => self.logout(network),
             Action::RequestSightings => self.request_sightings(network),
             Action::Reconnect => {

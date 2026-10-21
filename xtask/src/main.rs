@@ -156,6 +156,17 @@ fn main() -> ExitCode {
     let result = match task.as_deref() {
         Some("dist") => dist().map(|out| println!("dist ready: {}", out.display())),
         Some("check") => check(),
+        Some("unload") => match std::env::args().nth(2).and_then(|p| p.parse::<u32>().ok()) {
+            // Every agent copy in the game answers on the same pipe name: unload
+            // until none is left.
+            Some(pid) => {
+                for _ in 0..4 {
+                    unload(pid);
+                }
+                Ok(())
+            }
+            None => Err("usage: cargo xtask unload <pid>".into()),
+        },
         Some("reload") => match std::env::args().nth(2) {
             Some(pid) => reload(&pid),
             None => Err("usage: cargo xtask reload <pid>".into()),

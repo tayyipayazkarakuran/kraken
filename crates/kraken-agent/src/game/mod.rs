@@ -69,6 +69,8 @@ pub struct Game {
     pub torpedo_bindings: torpedo::TorpedoBindings,
     pub captain_bindings: captain::CaptainBindings,
     captain_cache: captain::CaptainCache,
+    /// `seafight.labels.Captain.*` texts, for captain and perk names.
+    captain_texts: HashMap<String, String>,
     atlas: workmap::AtlasCache,
     bonus_waves: HashMap<i16, u8>,
     skills: skills::SkillCache,
@@ -232,6 +234,7 @@ impl Game {
             torpedo_bindings,
             captain_bindings,
             captain_cache: captain::CaptainCache::default(),
+            captain_texts: HashMap::new(),
             atlas: workmap::AtlasCache::default(),
             bonus_waves: HashMap::new(),
             skills: skills::SkillCache::default(),

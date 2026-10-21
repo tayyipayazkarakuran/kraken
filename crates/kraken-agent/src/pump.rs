@@ -598,7 +598,18 @@ impl Agent {
             eldorado: self.engine.eldorado_info(now, world),
             bonus: self.engine.bonus_info(now, world),
             workmap: self.engine.workmap_info(world),
-            captain: self.engine.captain_info(world),
+            captain: self.engine.captain_info(world).map(|mut info| {
+                // Perks in the game language, as the captain window shows them.
+                for captain in &mut info.captains {
+                    captain.perks = captain.perks.iter().map(|p| self.game.perk_name(p)).collect();
+                }
+                for map in &mut info.maps {
+                    if !map.perk.is_empty() {
+                        map.perk = self.game.perk_name(&map.perk);
+                    }
+                }
+                info
+            }),
             hunt: self.engine.hunt_info(now),
             schedule: self.engine.schedule_info(now),
             frame_us: self.frame_us,

@@ -156,6 +156,16 @@ fn details(ui: &mut egui::Ui, state: &State, live: &Telemetry) {
             .truncate(),
         );
     }
+    if let Some(info) = live.captain.as_ref() {
+        ui.add(
+            egui::Label::new(
+                RichText::new(format!("{} {}", icon::USERS_THREE, super::captain::summary(info)))
+                    .size(12.0)
+                    .color(theme::MUTED),
+            )
+            .truncate(),
+        );
+    }
     if let Some(info) = live.schedule.as_ref() {
         let status = super::schedule::status(info);
         ui.add(

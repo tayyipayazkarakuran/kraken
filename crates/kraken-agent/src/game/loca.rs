@@ -43,6 +43,18 @@ impl Game {
                 texts.insert(key, read_string(value.object()));
             }
         }
+        // Captain names and perks (first names, family names, perk labels).
+        let resolve = |text: &str| {
+            text.strip_prefix("<ref>")
+                .and_then(|r| r.strip_suffix("</ref>"))
+                .and_then(|r| texts.get(r).cloned())
+                .unwrap_or_else(|| text.to_owned())
+        };
+        self.captain_texts = texts
+            .iter()
+            .filter(|(k, _)| k.starts_with("seafight.labels.Captain."))
+            .map(|(k, v)| (k.clone(), resolve(v)))
+            .collect();
         let names = names::build(&texts);
         tracing::info!(%language, texts = texts.len(), names = names.len(), "localisation read");
         (!names.is_empty()).then_some(Loca { language, names })

@@ -8,10 +8,10 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use kraken_proto::{CaptainEntry, CaptainInfo, CaptainSlotEntry, EventCode, Level};
+use kraken_proto::{CaptainEntry, CaptainInfo, CaptainMapEntry, CaptainSlotEntry, EventCode, Level};
 
 use super::Engine;
-use super::world::{Action, CaptainSlot, World};
+use super::world::{Action, Captain, CaptainMap, CaptainSlot, World};
 
 /// One captain order per this many milliseconds.
 const STEP_MS: u64 = 1_500;
@@ -19,6 +19,10 @@ const STEP_MS: u64 = 1_500;
 const SLOT_WAIT_MS: u64 = 5_000;
 /// A send the game did not take is tried again after this long.
 const REFUSED_MS: u64 = 120_000;
+/// Asking for the captain data again while none came.
+const INIT_RETRY_MS: u64 = 20_000;
+/// And now and then anyway, so the slots stay fresh.
+const INIT_REFRESH_MS: u64 = 300_000;
 
 #[derive(Debug, Default)]
 pub(super) struct Captains {
@@ -31,6 +35,17 @@ pub(super) struct Captains {
     /// Sends per slot that were not taken: retry after.
     refused: HashMap<i32, u64>,
     sent: HashMap<i32, (i32, u64)>,
+    /// Last `InitCaptain` call (the data only comes after one).
+    init_at: Option<u64>,
+}
+
+/// Whether a captain can take the job: free, healthy enough for its risk,
+/// and with the perk it asks for (any perk when it asks for none).
+pub(super) fn fits(captain: &Captain, map: &CaptainMap, taken: &HashSet<i64>) -> bool {
+    captain.available
+        && !taken.contains(&captain.id)
+        && captain.hp >= map.risk
+        && (map.perk.is_empty() || map.perk == "NONE" || captain.perks.contains(&map.perk))
 }
 
 fn busy(slot: &CaptainSlot) -> bool {
@@ -46,6 +61,12 @@ impl Engine {
             return None;
         }
         let c = &world.captains;
+        let taken: HashSet<i64> = c
+            .slots
+            .iter()
+            .filter(|s| busy(s) && s.captain != 0)
+            .map(|s| s.captain)
+            .collect();
         Some(CaptainInfo {
             slots: c
                 .slots
@@ -70,9 +91,32 @@ impl Engine {
                     } else {
                         100
                     },
+                    hp: x.hp,
+                    hp_max: x.hp_max,
+                    rarity: x.rarity,
+                    perks: x.perks.clone(),
+                    available: x.available,
+                    busy: taken.contains(&x.id),
+                    heal_minutes: x.heal_minutes,
                 })
                 .collect(),
-            maps: c.maps.iter().map(|m| (m.map as i16, m.available)).collect(),
+            maps: c
+                .maps
+                .iter()
+                .map(|m| CaptainMapEntry {
+                    map: m.map as i16,
+                    available: m.available,
+                    perk: if m.perk == "NONE" {
+                        String::new()
+                    } else {
+                        m.perk.clone()
+                    },
+                    risk: m.risk,
+                    tier: m.tier,
+                    minutes: (m.total_secs.max(0) / 60) as u32,
+                    fitting: c.captains.iter().filter(|x| fits(x, m, &taken)).count() as u32,
+                })
+                .collect(),
             done: self.captains.done.iter().map(|(k, v)| (*k, *v)).collect(),
         })
     }
@@ -80,7 +124,21 @@ impl Engine {
     pub(super) fn captain_step(&mut self, now: u64, world: &World, out: &mut Vec<Action>) {
         let cfg = self.cfg.captain.clone();
         let c = &world.captains;
-        if !cfg.enabled || !c.known || cfg.rules.is_empty() {
+        if !cfg.enabled {
+            return;
+        }
+        // Like opening the captain window: the server sends the data after it.
+        let stale = !c.known || c.slots.is_empty();
+        let due = self
+            .captains
+            .init_at
+            .is_none_or(|t| now.saturating_sub(t) >= if stale { INIT_RETRY_MS } else { INIT_REFRESH_MS });
+        if due {
+            self.captains.init_at = Some(now);
+            out.push(Action::CaptainInit);
+            return;
+        }
+        if stale || cfg.rules.is_empty() {
             return;
         }
         if self
@@ -111,6 +169,7 @@ impl Engine {
             tracing::info!(slot, "captain send not taken");
         }
 
+        let mut no_fit = None;
         for slot in &c.slots {
             if st.pending.contains_key(&slot.slot) {
                 continue;
@@ -153,7 +212,8 @@ impl Engine {
                         return;
                     }
                 }
-                "READY" if !st.refused.contains_key(&slot.slot) => {
+                // One send at a time per slot, until it shows up or is refused.
+                "READY" if !st.refused.contains_key(&slot.slot) && !st.sent.contains_key(&slot.slot) => {
                     // Runs under way per map, so a rule's count is not overshot.
                     let running = |map: i32| {
                         c.slots
@@ -179,13 +239,18 @@ impl Engine {
                         .filter(|s| busy(s) && s.captain != 0)
                         .map(|s| s.captain)
                         .collect();
-                    let captain = c
-                        .captains
-                        .iter()
-                        .filter(|x| !taken.contains(&x.id) && (x.hp_max <= 0 || x.hp > 0))
-                        .max_by_key(|x| (x.id == slot.captain, x.level))
-                        .map(|x| x.id);
-                    let Some(captain) = captain else { continue };
+                    let job = c.maps.iter().find(|m| m.map == i32::from(rule.map));
+                    let captain = job.and_then(|job| {
+                        c.captains
+                            .iter()
+                            .filter(|x| fits(x, job, &taken))
+                            .max_by_key(|x| (x.id == slot.captain, x.level, x.hp))
+                            .map(|x| x.id)
+                    });
+                    let Some(captain) = captain else {
+                        no_fit = Some(rule.map);
+                        continue;
+                    };
                     let map = i32::from(rule.map);
                     out.push(Action::CaptainSend {
                         slot: slot.slot,
@@ -200,6 +265,9 @@ impl Engine {
                 }
                 _ => {}
             }
+        }
+        if let Some(map) = no_fit {
+            self.warn_once(now, EventCode::CaptainNoFit, i64::from(map), &[map.to_string()]);
         }
     }
 }

@@ -41,6 +41,7 @@ pub fn shell(ui: &mut Ui, state: &mut State) {
                     Page::Navigation => super::navigation::show(ui, state),
                     Page::Workmap => super::workmap::show(ui, state),
                     Page::Hunt => super::hunt::show(ui, state),
+                    Page::Captains => super::captain::show(ui, state),
                     Page::Schedule => super::schedule::show(ui, state),
                     Page::Npc => super::npc::show(ui, state),
                     Page::Monsters => super::monsters::show(ui, state),

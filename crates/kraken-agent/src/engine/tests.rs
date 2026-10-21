@@ -2273,6 +2273,19 @@ mod features {
         assert!(codes(&mut engine).contains(&EventCode::BreakEnded));
     }
 
+    fn captain(id: i64, level: i32, hp: i64, perks: &[&str]) -> Captain {
+        Captain {
+            id,
+            name: format!("C{id}"),
+            level,
+            hp,
+            hp_max: 100,
+            perks: perks.iter().map(|p| (*p).to_owned()).collect(),
+            available: true,
+            ..Captain::default()
+        }
+    }
+
     fn slot(slot: i32, status: &str, map: i32, captain: i64) -> CaptainSlot {
         CaptainSlot {
             slot,
@@ -2302,40 +2315,40 @@ mod features {
             known: true,
             slots: vec![slot(1, "READY", 0, 0)],
             maps: vec![CaptainMap {
+                key: 106,
                 map: 106,
                 available: 5,
-                ongoing: false,
+                perk: "NAVIGATOR".into(),
+                risk: 50,
+                ..CaptainMap::default()
             }],
             captains: vec![
-                Captain {
-                    id: 9,
-                    name: "Low".into(),
-                    level: 3,
-                    hp: 10,
-                    hp_max: 10,
-                },
-                Captain {
-                    id: 8,
-                    name: "High".into(),
-                    level: 9,
-                    hp: 10,
-                    hp_max: 10,
-                },
+                captain(9, 3, 60, &["NAVIGATOR"]),
+                // Higher level, but without the job's perk.
+                captain(8, 9, 100, &["GAMBLER"]),
+                // The perk, but not enough vitality for the risk.
+                captain(7, 9, 20, &["NAVIGATOR"]),
             ],
         };
+        // The data is asked for first, like opening the captain window.
         let actions = engine.step(1_000, &w, &caps(), &OpenWater);
-        assert!(actions.contains(&Action::CaptainSend {
-            slot: 1,
-            map: 106,
-            captain: 8
-        }));
-        w.captains.slots = vec![slot(1, "ON_DUTY", 106, 8)];
+        assert!(actions.contains(&Action::CaptainInit), "{actions:?}");
+        let actions = engine.step(3_000, &w, &caps(), &OpenWater);
+        assert!(
+            actions.contains(&Action::CaptainSend {
+                slot: 1,
+                map: 106,
+                captain: 9
+            }),
+            "{actions:?}"
+        );
+        w.captains.slots = vec![slot(1, "ON_DUTY", 106, 9)];
         let actions = engine.step(10_000, &w, &caps(), &OpenWater);
         assert!(actions.contains(&Action::CaptainBoost { slot: 1, amount: 3 }));
         // Boosted once per run only.
         let actions = engine.step(20_000, &w, &caps(), &OpenWater);
         assert!(!actions.iter().any(|a| matches!(a, Action::CaptainBoost { .. })));
-        w.captains.slots = vec![slot(1, "COLLECT_REWARD", 106, 8)];
+        w.captains.slots = vec![slot(1, "COLLECT_REWARD", 106, 9)];
         let actions = engine.step(30_000, &w, &caps(), &OpenWater);
         assert!(actions.contains(&Action::CaptainCollect { slot: 1 }));
         assert_eq!(engine.captain_info(&w).unwrap().done, vec![(106, 1)]);
