@@ -2330,8 +2330,9 @@ mod features {
                 captain(7, 9, 20, &["NAVIGATOR"]),
             ],
         };
-        // The data is asked for first, like opening the captain window.
-        let actions = engine.step(1_000, &w, &caps(), &OpenWater);
+        // Without data the bot asks for it, like opening the captain window.
+        let empty = world(Point::new(300.0, 0.0));
+        let actions = engine.step(500, &empty, &caps(), &OpenWater);
         assert!(actions.contains(&Action::CaptainInit), "{actions:?}");
         let actions = engine.step(3_000, &w, &caps(), &OpenWater);
         assert!(

@@ -21,8 +21,6 @@ const SLOT_WAIT_MS: u64 = 5_000;
 const REFUSED_MS: u64 = 120_000;
 /// Asking for the captain data again while none came.
 const INIT_RETRY_MS: u64 = 20_000;
-/// And now and then anyway, so the slots stay fresh.
-const INIT_REFRESH_MS: u64 = 300_000;
 
 #[derive(Debug, Default)]
 pub(super) struct Captains {
@@ -135,10 +133,13 @@ impl Engine {
         }
         // Like opening the captain window: the server sends the data after it.
         let stale = !c.known || c.slots.is_empty();
-        let due = self
-            .captains
-            .init_at
-            .is_none_or(|t| now.saturating_sub(t) >= if stale { INIT_RETRY_MS } else { INIT_REFRESH_MS });
+        // Only while nothing came: the call clears the game's captain model
+        // for a moment, and the server pushes every change on its own.
+        let due = stale
+            && self
+                .captains
+                .init_at
+                .is_none_or(|t| now.saturating_sub(t) >= INIT_RETRY_MS);
         if due {
             self.captains.init_at = Some(now);
             out.push(Action::CaptainInit);
