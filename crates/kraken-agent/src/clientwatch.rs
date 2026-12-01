@@ -49,8 +49,8 @@ fn client_dir() -> Option<PathBuf> {
     path.parent().map(Path::to_path_buf)
 }
 
-/// Class name -> its member lines, without addresses (those move with every
-/// build and say nothing).
+/// Class name -> its member lines, without addresses (`rva=`) or field offsets
+/// (`@`), both of which move with every build and say nothing.
 fn members(dump: &str) -> BTreeMap<String, BTreeSet<String>> {
     let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut class = String::new();
@@ -59,7 +59,8 @@ fn members(dump: &str) -> BTreeMap<String, BTreeSet<String>> {
             class = name.to_owned();
             out.entry(class.clone()).or_default();
         } else if line.starts_with("  ") && !class.is_empty() {
-            let line = line.split(" rva=").next().unwrap_or(line).trim();
+            let line = line.split(" rva=").next().unwrap_or(line);
+            let line = line.split(" @").next().unwrap_or(line).trim();
             out.entry(class.clone()).or_default().insert(line.to_owned());
         }
     }
@@ -151,6 +152,15 @@ const WATCHED: &[&str] = &[
     "MasterSkillTriggerMessage",
     "DisconnectMessage",
     "UserInitMessage",
+    "CaptainSystem",
+    "CaptainModel",
+    "CaptainSendMessage",
+    "CaptainSlotInfoStub",
+    "AutomatedMapInfoStub",
+    "AutomatedCaptainInfoStub",
+    "LogoutStartMessage",
+    "RequestMinimapNpcDataMessage",
+    "MinimapDataMessage",
 ];
 
 /// Runs once per agent start, on the boot thread (the dump calls into IL2CPP).
@@ -210,11 +220,17 @@ mod tests {
     }
 
     #[test]
+    fn field_offsets_are_not_changes() {
+        let (report, hits) = compare(OLD, OLD.replace("@8", "@16").as_str(), WATCHED);
+        assert!(report.is_empty() && hits.is_empty());
+    }
+
+    #[test]
     fn removed_members_of_watched_classes_are_flagged() {
         let (report, hits) = compare(OLD, NEW, WATCHED);
-        assert!(report.contains("- position : P @8"));
-        assert!(report.contains("+ y : I @12"));
+        assert!(report.contains("- position : P"));
+        assert!(report.contains("+ y : I"));
         assert!(report.contains("+ class C"));
-        assert_eq!(hits, vec!["A.MoveMessage: position : P @8".to_owned()]);
+        assert_eq!(hits, vec!["A.MoveMessage: position : P".to_owned()]);
     }
 }

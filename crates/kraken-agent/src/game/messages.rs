@@ -158,10 +158,12 @@ impl MessageMap {
             }
         }
         for name in ["BoxRemoveMessage", "ShipRemoveMessage", "MonsterRemoveMessage"] {
-            if let Some(class) = find(name)
-                && let Some(slot) = eid_fields(class).first().copied().and_then(EidSlot::new)
-            {
-                rules.insert(class, Rule::Removed(slot));
+            if let Some(class) = find(name) {
+                let fields = eid_fields(class);
+                let entity = pick(&fields, &["entity"]).or_else(|| fields.first().copied());
+                if let Some(slot) = entity.and_then(EidSlot::new) {
+                    rules.insert(class, Rule::Removed(slot));
+                }
             }
         }
         if let Some(class) = find("AttackStateMessage")
