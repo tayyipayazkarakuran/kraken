@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061b25">
+  <meta name="description" content="KRAKEN ile Seafight'ta hedeflerini seç, toplama, tamir, bonus harita, El Dorado, Workmap ve Kaptan rutinlerini yönet. Windows için tamamen ücretsiz Türkçe oyun otomasyonu.">
+  <title>KRAKEN — Ücretsiz Seafight Otomasyonu</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/01-captain-full.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#ozellikler">İçeriğe geç</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#anasayfa" aria-label="KRAKEN ana sayfa">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 5c-6.8 0-12 5-12 11.4 0 4 2 7.3 4.8 9.4-.7 5-3.9 8.3-6.8 10.4 1.4 1.8 3.6 2.2 5.8.8 2-1.3 3.5-3.8 4.3-6.9.4.1.9.2 1.4.2-.3 4.1-.9 8-2.3 11.1 1.7.6 3.3.2 4.8-1 1.5 1.2 3.1 1.6 4.8 1-1.4-3.1-2-7-2.3-11.1.5 0 1-.1 1.4-.2.8 3.1 2.3 5.6 4.3 6.9 2.2 1.4 4.4 1 5.8-.8-2.9-2.1-6.1-5.4-6.8-10.4 2.8-2.1 4.8-5.4 4.8-9.4C36 10 30.8 5 24 5Z" fill="currentColor"/>
+          <path d="M24 8.8c-4.4 0-7.7 3.3-7.7 7.6 0 2.8 1.4 5 3.4 6.4l4.3-2.3 4.3 2.3c2-1.4 3.4-3.6 3.4-6.4 0-4.3-3.3-7.6-7.7-7.6Z" fill="#f9dfaa" opacity=".42"/>
+          <circle cx="20" cy="17" r="1.8" fill="#061b25"/>
+          <circle cx="28" cy="17" r="1.8" fill="#061b25"/>
+        </svg>
+        <span>KRAKEN</span>
+      </a>
+      <nav id="navigation" aria-label="Ana menü">
+        <a href="#anasayfa" class="active">Ana sayfa</a>
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#moduller">Modüller</a>
+        <a href="/go/src" target="_blank" rel="nofollow noopener noreferrer">GitHub</a>
+        <a class="discord-link" href="https://discord.gg/RRccQ8fMhv" target="_blank" rel="noopener">
+          <svg class="discord-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          <span>Discord</span>
+        </a>
+      </nav>
+      <a class="header-download" href="#indirme">Ücretsiz indir <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <button class="menu-toggle" aria-label="Menüyü aç" aria-expanded="false" aria-controls="navigation"><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="anasayfa" aria-roledescription="slayt gösterisi" aria-label="KRAKEN ile tanış" tabindex="0">
+      <div class="hero-backdrop" aria-hidden="true"></div>
+      <div class="hero-stage">
+        <article class="slide is-active" id="slide-1" role="group" aria-roledescription="slayt" aria-label="1 / 3">
+          <div class="hero-copy">
+            <h1>Dümen sende.<br><span>Gerisi KRAKEN'da.</span></h1>
+            <p>Seafight için tamamen ücretsiz oyun otomasyonu.</p>
+            <div class="hero-actions">
+              <a class="button button-gold" href="#indirme">KRAKEN'ı indir <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a>
+              <a class="text-link" href="#ozellikler">Özellikleri keşfet</a>
+            </div>
+          </div>
+          <div class="hero-art"><img src="assets/01-captain-full.webp" width="1152" height="1376" alt="Kaptan figürü" fetchpriority="high"></div>
+        </article>
+        <article class="slide" id="slide-2" role="group" aria-roledescription="slayt" aria-label="2 / 3" inert aria-hidden="true">
+          <div class="hero-copy">
+            <h2>Hedefini seç.<br><span>Rotanı çiz.</span></h2>
+            <p>NPC, canavar, sandık, Workmap ve Kaptan öncelikleri senin seçimin.</p>
+            <div class="hero-actions">
+              <a class="button button-gold" href="#ozellikler">Özellikleri keşfet</a>
+              <a class="text-link" href="#indirme">KRAKEN'ı indir</a>
+            </div>
+          </div>
+          <div class="hero-art portrait-art"><img src="assets/02-captain-determined.webp" width="1254" height="1254" alt="Kararlı bakışlı kaptan"></div>
+        </article>
+        <article class="slide" id="slide-3" role="group" aria-roledescription="slayt" aria-label="3 / 3" inert aria-hidden="true">
+          <div class="hero-copy">
+            <h2>Tek dosya.<br><span>Tamamen ücretsiz.</span></h2>
+            <p>Ödeme yok, lisans yok, abonelik yok. Aç, F9'a bas ve başla.</p>
+            <div class="hero-actions">
+              <a class="button button-gold" href="#indirme">KRAKEN'ı indir <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a>
+              <a class="text-link" href="/go/src" target="_blank" rel="nofollow noopener noreferrer">GitHub'da incele</a>
+            </div>
+          </div>
+          <div class="hero-art portrait-art"><img src="assets/05-captain-shades.webp" width="1254" height="1254" alt="Güneş gözlüklü kaptan"></div>
+        </article>
+      </div>
+      <div class="hero-bottom">
+        <a class="scroll-cue" href="#ozellikler" aria-label="Özelliklere kaydır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+        <div class="slider-controls">
+          <button id="previous-slide" aria-label="Önceki slayt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+          <button id="pause-slider" aria-label="Slayt gösterisini duraklat"><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7Z"/></svg></button>
+          <button id="next-slide" aria-label="Sonraki slayt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="features section-wrap" id="ozellikler">
+      <div class="section-heading">
+        <h2>Senin oyunun.<br><span>Senin kuralların.</span></h2>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card feature-highlight">
+          <div class="feature-content">
+            <svg class="feature-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="4"/><path d="M16 2v7m0 14v7M2 16h7m14 0h7"/></svg>
+            <h3>Hedefe odaklan.</h3>
+            <p>NPC ve canavarları önceliğe göre seç, her hedef için cephane, zıpkın, Atlantis torpidosu ve menzil tercihini ayarla; Hedef Avcısı ile özel NPC'leri takip et.</p>
+          </div>
+          <img src="assets/02-captain-determined.webp" alt="" width="1254" height="1254" loading="lazy">
+        </article>
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13h22v14H5Zm0 5h22M5 13V9a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v4M14 16h4v6h-4Z"/></svg>
+          <h3>Hazinenin peşinden.</h3>
+          <p>Seçtiğin kutu türlerini topla; savaş sırasında yakındaki kutular için kısa sapmalar yap.</p>
+        </article>
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 8v9c0 6-11 12-11 12S5 23 5 17V8Z M16 11v10m-5-5h10"/></svg>
+          <h3>Gemiye iyi bak.</h3>
+          <p>Can eşiğini belirle; tamir ederken ateş eden geminin ters köşesine çekil, ölüm ve kopmalarda otomatik toparla.</p>
+        </article>
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 7h16v21H6V7h4m0-3h12v7H10ZM11 17l2 2 4-4m-6 9h10"/></svg>
+          <h3>Bonus haritalar ve El Dorado.</h3>
+          <p>Sıradaki bonus haritaları dalga dalga oynar; usta becerisi dolunca köşeye çekilip El Dorado'ya atlar ve sandıkları toplar.</p>
+        </article>
+        <article class="feature-card">
+          <svg class="feature-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="7" cy="25" r="3"/><circle cx="25" cy="7" r="3"/><path d="M10 25h9a5 5 0 0 0 0-10h-6a5 5 0 0 1 0-10h9"/></svg>
+          <h3>Workmap ve Kaptanlar.</h3>
+          <p>Haritalar arası ışınlanma veya kenardan geçişle rota yürüt; kaptan bonus haritalarını gönder, destekle ve ödülleri topla.</p>
+        </article>
+        <article class="feature-card feature-profile">
+          <div class="feature-content">
+            <svg class="feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 23h22M11 5v8m10 6v8"/><circle cx="11" cy="9" r="3"/><circle cx="21" cy="23" r="3"/></svg>
+            <h3>Kontrol hep sende.</h3>
+            <p>Oyun içi F9 paneli, HUD, menzil halkası ve hedef işaretleri; çalışma/mola zamanlayıcısı ve çoklu istemci desteği.</p>
+          </div>
+          <img src="assets/03-captain-smile.webp" alt="" width="1254" height="1254" loading="lazy">
+        </article>
+      </div>
+    </section>
+
+    <section class="promo section-wrap" id="moduller" aria-labelledby="promo-title">
+      <div class="promo-card">
+        <div class="promo-art">
+          <img src="assets/04-captain-side.webp" width="1254" height="1254" alt="KRAKEN kaptanı" loading="lazy">
+        </div>
+        <div class="promo-copy">
+          <p class="promo-eyebrow">
+            <span class="free-pill">TAMAMEN ÜCRETSİZ</span>
+            <span>AÇIK KAYNAK · TEK DOSYA</span>
+          </p>
+          <h2 id="promo-title">Pusula kapandı.<br><span>Yola KRAKEN ile devam.</span></h2>
+          <ul class="promo-list">
+            <li><strong>Tamamen ücretsiz</strong> Ödeme, lisans anahtarı veya süre sınırı yok; tüm özellikler herkese açık.</li>
+            <li><strong>Oyun içi arayüz (F9)</strong> Ayrı pencereye gerek kalmadan oyun içinde HUD, menzil halkası ve tam kontrol paneli.</li>
+            <li><strong>War yardımcısı ve Eşyalar</strong> PvP'de dümen sende; hedef seçimi, ateş ve aksiyon eşya kuralları Kraken'da.</li>
+            <li><strong>Kaptanlar ve Zamanlayıcı</strong> Otomatik kaptan bonus haritaları, hedef avcısı ve çalışma/mola planı.</li>
+          </ul>
+          <div class="promo-actions">
+            <a class="button button-gold" href="#indirme">Ücretsiz indir</a>
+            <a class="text-link" href="/go/src" target="_blank" rel="nofollow noopener noreferrer">GitHub deposu</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-wrap discord-wrap">
+      <section class="discord-card">
+        <div class="discord-card-copy">
+          <svg class="discord-mark discord-mark-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          <div>
+            <h3>Destek ve topluluk Discord'da</h3>
+            <p>Soruların için destek kanalı, güncelleme duyuruları ve diğer kaptanlarla sohbet.</p>
+          </div>
+        </div>
+        <a class="discord-button" href="https://discord.gg/RRccQ8fMhv" target="_blank" rel="noopener">
+          <svg class="discord-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          <span>Discord'a katıl</span>
+        </a>
+      </section>
+    </div>
+
+    <section class="download-section" id="indirme">
+      <div class="download-inner section-wrap">
+        <div class="download-art">
+          <img src="assets/07-captain-front.webp" width="1024" height="1536" alt="KRAKEN kaptanı" loading="lazy">
+        </div>
+        <div class="download-copy">
+          <h2>KRAKEN hazır.<br><span>Ya sen?</span></h2>
+          <div class="download-links">
+            <a class="button button-gold" id="download-bot" href="/dl" rel="nofollow">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8v8H3Zm10 0h8v8h-8ZM3 14h8v7H3Zm10 0h8v7h-8Z"/></svg>
+              <span>Windows için ücretsiz indir</span>
+            </a>
+            <a class="button button-outline" href="/go/src" target="_blank" rel="nofollow noopener noreferrer">GitHub</a>
+          </div>
+          <p class="download-meta">
+            <span>Windows 64 bit</span>
+            <span aria-hidden="true">·</span>
+            <span>Tamamen ücretsiz</span>
+            <span aria-hidden="true">·</span>
+            <span id="release-version">v0.2.1</span>
+            <span aria-hidden="true">·</span>
+            <span id="package-size">5.2 MB</span>
+            <span aria-hidden="true">·</span>
+            <a href="/go/releases" target="_blank" rel="nofollow noopener noreferrer">Tüm sürümler</a>
+          </p>
+          <details class="installation">
+            <summary>Nasıl kurulur?</summary>
+            <ol>
+              <li>İndirilen <strong>Kraken-*-win64.zip</strong> dosyasını bir klasöre çıkar.</li>
+              <li>Klasördeki <strong>kraken.exe</strong> dosyasını çalıştır — hesap veya lisans gerekmez.</li>
+              <li>Seafight istemcisini açıp giriş yap ve <strong>Oyna</strong>'ya bas; Kraken açılan oyuna kendiliğinden bağlanır.</li>
+              <li>Oyun içinde <strong>F9</strong> ile paneli aç (veya ayrı pencereden yönet).</li>
+              <li>Hedeflerini ve ayarlarını seçip <strong>Başlat</strong> düğmesine bas.</li>
+            </ol>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer section-wrap">
+    <a class="footer-brand" href="#anasayfa">KRAKEN</a>
+    <p>© <span id="year">2026</span> KRAKEN · Ücretsiz Seafight otomasyonu · <a href="/go/src" target="_blank" rel="nofollow noopener noreferrer">GitHub</a> · <a href="https://discord.gg/RRccQ8fMhv" target="_blank" rel="noopener">Discord</a></p>
+    <a href="#anasayfa">Başa dön</a>
+  </footer>
+</body>
+</html>
